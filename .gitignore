@@ -27,3 +27,4 @@ impostazioni/tests.py
 OpenMSP/tests.py
 test/*
 .playwright-mcp/*
+impostazioni/migrations/0002_anncsuparametri_anncsuservizi_tracingparametri.py

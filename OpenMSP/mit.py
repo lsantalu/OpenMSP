@@ -4,17 +4,17 @@ import datetime
 import json
 
 import requests
+from django.contrib import messages
 from django.shortcuts import redirect, render
 
 from impostazioni.models import (
     MitParametri,
     MitServizi,
-    ServiziParametri,
     UtentiParametri,
 )
 
 from . import agid
-from .utils import converti_data, salva_log, svuota_none
+from .utils import converti_data, salva_log, salva_parametri_eservice, svuota_none
 from .verifica_cf import verifica_cf
 
 SKEW = 60               # MIT orologia stretta: il token nasce 60 secondi nel passato
@@ -191,42 +191,12 @@ def impostazioni_mit(request):
     svuota_none(parametri_mit)
 
     if request.method == 'POST':
-        active_tab = request.POST.get("active_tab", "").replace("tab", "")
+        tab, errori = salva_parametri_eservice(request, MitParametri, 5, "Impostazioni MIT")
+        for errore in errori:
+            messages.error(request, errore)
 
-        try:
-            active_id = int(active_tab)
-        except ValueError:
-            active_id = None
-
-        posizione_servizio = list(
-            ServiziParametri.objects.filter(gruppo_id=5)
-            .order_by('id')
-            .values_list('attivo', flat=True)
-        )
-
-        ids_to_save = [active_id] if active_id else range(1, MitParametri.objects.count() + 1)
-
-        for i in ids_to_save:
-            if i and i <= len(posizione_servizio) and posizione_servizio[i - 1]:
-                kid = request.POST.get('kid' + str(i))
-                alg = request.POST.get('alg' + str(i))
-                typ = request.POST.get('typ' + str(i))
-                iss = request.POST.get('iss' + str(i))
-                sub = request.POST.get('sub' + str(i))
-                aud = request.POST.get('aud' + str(i))
-                purposeid = request.POST.get('purposeid' + str(i))
-                audience = request.POST.get('audience' + str(i))
-                baseurlauth = request.POST.get('baseurlauth' + str(i))
-                target = request.POST.get('target' + str(i))
-                clientid = request.POST.get('clientid' + str(i))
-                private_key = request.POST.get('private_key' + str(i))
-                ver_eservice = request.POST.get('ver_eservice' + str(i))
-                dati = MitParametri(i, i, kid, alg, typ, iss, sub, aud, purposeid, audience, baseurlauth, target, clientid, private_key, ver_eservice)
-                dati.save()
-        salva_log(request.user,"Impostazioni MIT", "modifica parametri")
-
-        if active_id:
-            return redirect(f"{request.path}#tab{active_id}")
+        if tab is not None:
+            return redirect(f"{request.path}#tab{tab}")
         return redirect(request.path)
 
     return render(request, 'impostazioni_mit.html', { 'servizi_mit': servizi_mit, 'parametri_mit': parametri_mit })

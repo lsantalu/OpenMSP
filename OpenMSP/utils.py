@@ -205,6 +205,90 @@ def svuota_none(oggetti):
     return oggetti
 
 
+CAMPI_PARAMETRI_ESERVICE = ('kid', 'alg', 'typ', 'iss', 'sub', 'aud', 'purposeid', 'audience',
+                            'baseurlauth', 'target', 'clientid', 'private_key', 'ver_eservice')
+
+# I quattro campi renderizzati disabilitati (alg, typ, target, ver_eservice) non stanno qui: la
+# pagina non puo' modificarli e un POST che non li porta deve tenere quello che c'e' gia' a terra.
+OBBLIGATORI_PARAMETRI_ESERVICE = ('kid', 'iss', 'sub', 'aud', 'purposeid', 'audience',
+                                  'baseurlauth', 'clientid', 'private_key')
+
+
+def gate_parametri_eservice(righe):
+    """[(url, attivo)] -> {numero_tab: attivo}.
+
+    Il numero di tab si legge dall'url di servizi_parametri ('impostazioni_anpr/#tab3'), che e'
+    la stessa mappa che il megamenu usa per puntare la pagina: non la posizione della riga nel
+    gruppo, che si sposta da sola se qualcuno aggiunge o rinumera un e-service. Le righe senza
+    '#tabN' non mappano: una tab non mappata e' un errore detto, non un permesso ereditato.
+    """
+    mappa = {}
+    for url, attivo in righe:
+        trovato = re.search(r'#tab(\d+)', url or '')
+        if trovato:
+            mappa[int(trovato.group(1))] = bool(attivo)
+    return mappa
+
+
+def valori_parametri_da_post(post, tab, obbligatori, correnti):
+    """Puro: (valori da scrivere, campi obbligatori vuoti).
+
+    Un campo obbligatorio vuoto e' un errore detto, non una riga di credenziali cancellata; un
+    campo non obbligatorio vuoto tiene il valore gia' a terra (la chiave privata di ANNCSU e i
+    campi disabilitati). I valori si salvano come arrivano: il textareas le manda con un a-capo
+    iniziale e toglierlo vorrebbe dire riscrivere la chiave a ogni salvataggio.
+    """
+    valori, vuoti = {}, []
+    for campo in CAMPI_PARAMETRI_ESERVICE:
+        inviato = post.get(f'{campo}{tab}') or ''
+        if inviato.strip():
+            valori[campo] = inviato
+        elif campo in obbligatori:
+            vuoti.append(campo)
+        else:
+            valori[campo] = correnti.get(campo) or ''
+    return (None, vuoti) if vuoti else (valori, [])
+
+
+def salva_parametri_eservice(request, modello, gruppo_id, etichetta,
+                             obbligatori=OBBLIGATORI_PARAMETRI_ESERVICE):
+    """Una copia sola del gate e della validazione delle impostazioni a tab (ANPR, ANIS/ANIST,
+    MIT, ANNCSU). Ritorna (tab, errori): il chiamante ci costruisce il message e il fragment.
+
+    Sostituisce quattro copie identiche di ~35 righe che (a) decidevano il permesso dalla
+    posizione della riga nel gruppo, (b) senza active_tab riscrivevano ogni riga della tabella,
+    (c) accepttavano un POST vuoto cancellando kid/iss/private_key, (d) chiamavano salva_log
+    anche quando non avevano scritto niente (l'audit recitava 'modifica parametri' a vuoto).
+    """
+    tab = _tab_in_vista(request)
+    if tab is None:
+        return None, ['nessuna tab indicata nel modulo: niente salvato']
+    mappa = gate_parametri_eservice(
+        ServiziParametri.objects.filter(gruppo_id=gruppo_id).values_list('url', 'attivo'))
+    if tab not in mappa:
+        return tab, [f'nessun servizio del gruppo {gruppo_id} punta alla tab {tab}: niente salvato']
+    if not mappa[tab]:
+        return tab, [f'e-service della tab {tab} spento: i parametri restano come sono']
+    corrente = modello.objects.filter(id=tab).first()
+    if corrente is None:
+        return tab, [f'nessuna riga {tab} in {modello._meta.db_table}: niente salvato']
+    correnti = {campo: getattr(corrente, campo) for campo in CAMPI_PARAMETRI_ESERVICE}
+    valori, vuoti = valori_parametri_da_post(request.POST, tab, tuple(obbligatori), correnti)
+    if valori is None:
+        return tab, ['campi obbligatori vuoti: ' + ', '.join(vuoti) + ' (niente salvato)']
+    for campo, valore in valori.items():
+        setattr(corrente, campo, valore)
+    corrente.save()
+    salva_log(request.user, etichetta, 'modifica parametri')
+    return tab, []
+
+
+def _tab_in_vista(request):
+    """Quale tab era visibile all'invio; None se il POST non la dice (si fallisce chiuso)."""
+    crudo = (request.POST.get('active_tab') or '').replace('tab', '').strip()
+    return int(crudo) if crudo.isdigit() else None
+
+
 def normalizza_chiavi(d):
     """Chiavi XML utilizzabili come nomi di campo: `-` -> `_`, via `@` e `#`.
 

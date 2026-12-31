@@ -283,30 +283,6 @@ ANPR - OpenMSP - Multi Services Portal {% endblock %} {% block centered_containe
 </a>
 {% endif %}
 
-<script>
-  document.addEventListener("DOMContentLoaded", (event) => {
-    const hash = window.location.hash;
-    if (hash) {
-      const tabLink = document.querySelector(`a[href="${hash}"]`);
-      if (tabLink) {
-        const tabTrigger = new bootstrap.Tab(tabLink);
-        tabTrigger.show();
-        setTimeout(() => {
-          window.scrollTo({ top: 0, behavior: "auto" });
-        }, 50);
-      }
-    }
-
-    document
-      .querySelectorAll('#sceltaAnpr a[data-bs-toggle="tab"]')
-      .forEach((tabLink) => {
-        tabLink.addEventListener("shown.bs.tab", (event) => {
-          document.getElementById("active_tab").value = event.target
-            .getAttribute("href")
-            .replace("#", "");
-        });
-      });
-  });
-</script>
+<script defer src="{% static 'js/impostazioni_tab.js' %}"></script>
 
 {% endblock %}

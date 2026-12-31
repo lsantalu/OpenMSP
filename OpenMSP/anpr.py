@@ -1,13 +1,14 @@
 # pyright: reportAttributeAccessIssue=false
 # (Django 6 non pubblica py.typed: per pyright .objects e ._meta non esistono)
+from django.contrib import messages  # noqa: I001
 from django.shortcuts import render, redirect  # noqa: I001 -- i blocchi sotto sono divisi a mano: framework, modelli, progetto
 
 from impostazioni.models import UtentiParametri
-from impostazioni.models import ServiziParametri
 from impostazioni.models import AnprServizi
 from impostazioni.models import AnprParametri
 
 from .utils import salva_log
+from .utils import salva_parametri_eservice
 from .utils import svuota_none
 from .utils import converti_data
 from .verifica_cf import verifica_cf
@@ -777,43 +778,12 @@ def impostazioni_anpr(request):
     svuota_none(parametri_anpr)
 
     if request.method == 'POST':
-        active_tab = request.POST.get("active_tab", "").replace("tab", "")
+        tab, errori = salva_parametri_eservice(request, AnprParametri, 2, "Impostazioni ANPR")
+        for errore in errori:
+            messages.error(request, errore)
 
-        try:
-            active_id = int(active_tab)
-        except ValueError:
-            active_id = None
-
-        posizione_servizio = list(
-            ServiziParametri.objects.filter(gruppo_id=2)
-            .order_by('id')
-            .values_list('attivo', flat=True)
-        )
-
-        ids_to_save = [active_id] if active_id else range(1, AnprParametri.objects.count() + 1)
-
-        for i in ids_to_save:
-            if i and i <= len(posizione_servizio) and posizione_servizio[i - 1]:
-                kid = request.POST.get('kid' + str(i))
-                alg = request.POST.get('alg' + str(i))
-                typ = request.POST.get('typ' + str(i))
-                iss = request.POST.get('iss' + str(i))
-                sub = request.POST.get('sub' + str(i))
-                aud = request.POST.get('aud' + str(i))
-                purposeid = request.POST.get('purposeid' + str(i))
-                audience = request.POST.get('audience' + str(i))
-                baseurlauth = request.POST.get('baseurlauth' + str(i))
-                target = request.POST.get('target' + str(i))
-                clientid = request.POST.get('clientid' + str(i))
-                private_key = request.POST.get('private_key' + str(i))
-                ver_eservice = request.POST.get('ver_eservice' + str(i))
-
-                dati = AnprParametri(i, i, kid, alg, typ, iss, sub, aud, purposeid, audience, baseurlauth, target, clientid, private_key, ver_eservice)
-                dati.save()
-        salva_log(request.user,"Impostazioni ANPR", "modifica parametri")
-
-        if active_id:
-            return redirect(f"{request.path}#tab{active_id}")
+        if tab is not None:
+            return redirect(f"{request.path}#tab{tab}")
         return redirect(request.path)
 
     return render(request, 'impostazioni_anpr.html', { 'servizi_anpr': servizi_anpr, 'parametri_anpr': parametri_anpr })

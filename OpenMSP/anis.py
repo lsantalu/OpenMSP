@@ -13,6 +13,7 @@ import openpyxl
 
 ###import subprocess
 import requests
+from django.contrib import messages
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from openpyxl import Workbook
@@ -22,12 +23,18 @@ from openpyxl.utils import get_column_letter
 from impostazioni.models import (
     AnisParametri,
     AnisServizi,
-    ServiziParametri,
     UtentiParametri,
 )
 
 from . import agid
-from .utils import cf_da_file, converti_data, permessi_servizi, salva_log, svuota_none
+from .utils import (
+    cf_da_file,
+    converti_data,
+    permessi_servizi,
+    salva_log,
+    salva_parametri_eservice,
+    svuota_none,
+)
 from .verifica_cf import verifica_cf
 
 
@@ -1058,42 +1065,12 @@ def impostazioni_anis(request):
     svuota_none(parametri_anis)
 
     if request.method == 'POST':
-        active_tab = request.POST.get("active_tab", "").replace("tab", "")
+        tab, errori = salva_parametri_eservice(request, AnisParametri, 6, "Impostazioni ANIS")
+        for errore in errori:
+            messages.error(request, errore)
 
-        try:
-            active_id = int(active_tab)
-        except ValueError:
-            active_id = None
-
-        posizione_servizio = list(
-            ServiziParametri.objects.filter(gruppo_id=6)
-            .order_by('id')
-            .values_list('attivo', flat=True)
-        )
-
-        ids_to_save = [active_id] if active_id else range(1, AnisParametri.objects.count() + 1)
-
-        for i in ids_to_save:
-            if i and i <= len(posizione_servizio) and posizione_servizio[i - 1]:
-                kid = request.POST.get('kid' + str(i))
-                alg = request.POST.get('alg' + str(i))
-                typ = request.POST.get('typ' + str(i))
-                iss = request.POST.get('iss' + str(i))
-                sub = request.POST.get('sub' + str(i))
-                aud = request.POST.get('aud' + str(i))
-                purposeid = request.POST.get('purposeid' + str(i))
-                audience = request.POST.get('audience' + str(i))
-                baseurlauth = request.POST.get('baseurlauth' + str(i))
-                target = request.POST.get('target' + str(i))
-                clientid = request.POST.get('clientid' + str(i))
-                private_key = request.POST.get('private_key' + str(i))
-                ver_eservice = request.POST.get('ver_eservice' + str(i))
-                dati = AnisParametri(i, i, kid, alg, typ, iss, sub, aud, purposeid, audience, baseurlauth, target, clientid, private_key, ver_eservice)
-                dati.save()
-        salva_log(request.user,"Impostazioni ANIS", "modifica parametri")
-
-        if active_id:
-            return redirect(f"{request.path}#tab{active_id}")
+        if tab is not None:
+            return redirect(f"{request.path}#tab{tab}")
         return redirect(request.path)
 
     return render(request, 'impostazioni_anis.html', { 'servizi_anis': servizi_anis, 'parametri_anis': parametri_anis })

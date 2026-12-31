@@ -13,7 +13,7 @@ inviare messaggi tramite la App IO<br>
 
 ![Python](https://img.shields.io/badge/Python-3.13%2B-blue)
 ![Django](https://img.shields.io/badge/Django-5.2%2B-green)
-![Version](https://img.shields.io/badge/Version-1.5.0-brightgreen)
+![Version](https://img.shields.io/badge/Version-1.5.1-brightgreen)
 ![License](https://img.shields.io/badge/License-BSD_3--Clause-blue)
 ![Author](https://img.shields.io/badge/Author-OpenCED_di_Santalucia_Luca-orange)
 
@@ -24,6 +24,12 @@ Il progetto è sviluppato per guidare la digitalizzazione dell'Ente. Il portale 
 ---
 
 # 🆕 Novità
+
+## Release 1.5.1
+
+* **Impostazioni a tab: si salva il singolo tab** (issue #17): su ANPR, ANIS/ANIST, MIT e ANNCSU la validazione HTML5 del navigatore bloccava il Salva se anche un solo tab nascosto restava vuoto (tipicamente quello di un e-service disattivato). Ora valida **solo il panes visibile** e salva **solo la riga del tab attivo**.
+* **INPS - DURC massivo:** l'esito di errore nomina il caso (404 assente, 401/500 errore) invece di una frase generica.
+* **Registro Imprese:** "ditta non presente" (200 vuoto, 400, 404) rende una **X** e segnala l'attività e  data e causale.
 
 ## Release 1.5.0
 
@@ -317,7 +323,7 @@ Esempio: eseguendo `update_to_1.5.sh` su un database 1.2.0, verranno chiamati pr
 * `update/update_to_1.2.sh`: Aggiornamento alla versione 1.2.0 (include logica incrementale).
 * `update/update_to_1.3.sh`: Aggiornamento alla versione 1.3.0 (include logica incrementale).
 * `update/update_to_1.4.sh`: Aggiornamento alla versione 1.4.0 (permessi ANPR massive, tabelle e permessi ANNCSU, `.env` e `settings.py` per il reverse proxy, `AUTH_LDAP_GLOBAL_OPTIONS`).
-* `update/update_to_1.5.sh`: Aggiornamento alla versione 1.5.0 (target ANNCSU `.../consultazione-comune/v1`, righe dei tre eService di scrittura, rinomina del permesso `anncsu` in `anncsu_consultazione_comuni`, colonna `utenti_parametri.registro_imprese_massivo`, `migrate` per la tabella `django_session`, chiavi `TILE_*` nel `.env`).
+* `update/update_to_1.5.sh`: Aggiornamento alla versione 1.5.0/1.5.1 (target ANNCSU `.../consultazione-comune/v1`, righe dei tre eService di scrittura, rinomina del permesso `anncsu` in `anncsu_consultazione_comuni`, colonna `utenti_parametri.registro_imprese_massivo`, `migrate` per la tabella `django_session`, chiavi `TILE_*` nel `.env`).
 
 ### Uso (Esempio per v1.5)
 

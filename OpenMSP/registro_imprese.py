@@ -211,7 +211,7 @@ def registro_imprese(request):
                 ('tipo_soggetto', 'Tipo soggetto'),
                 ('descrizione_tipo_soggetto', 'Descrizione tipo soggetto'),
                 ('tipo_impresa', 'Tipo impresa'),
-                ('c_causale_cess', 'Codice causale cessazione/cancellazione'),
+                ('c_causale_cess', 'Codice causale di cessazione/cancellazione'),
                 ('dt_iscrizione_ri', 'Data di iscrizione al Registro Imprese'),
                 ('dt_iscrizione_rea', 'Data di iscrizione al REA'),
                 ('dt_atto_costituzione', 'Data atto di costituzione della società'),
@@ -484,16 +484,29 @@ def _riga_massiva(cf, bearer, parametri):
     dati, testo, stato = registro_imprese_interroga(cf, bearer, parametri)
     riga['status'] = stato
     if dati is None:
-        riga['esito'] = 'Ditta non presente' if stato == 200 else f'HTTP {stato}'
-        riga['errore'] = riga['esito']
-        if stato != 200:
-            riga['classe'] = 'table-danger'
+        # 400/404 e 200 vuoto significano che l'impresa non c'e': l'esito e' una X, come
+        # nelle massive INAD/INI-PEC. Un codice diverso e' un guasto vero e resta visibile.
+        # Il codice HTTP non sparisce: sta in `errore`, che e' cio' che finisce in errori.txt.
+        assente = stato in (200, 400, 404)
+        riga['esito'] = 'X' if assente else f'HTTP {stato}'
+        riga['errore'] = 'Ditta non presente' if assente else f'HTTP {stato}'
+        riga['classe'] = 'table-danger'
         return riga
 
     identificativi = _diz(_diz(normalizza_chiavi(dati).get('blocchi_impresa'))
                           .get('dati_identificativi'))
     riga['denominazione'] = str(identificativi.get('denominazione', '') or '')
     riga['rea'] = str(identificativi.get('n_rea', '') or '')
+    stato_impresa = str(identificativi.get('stato_impresa', '') or '').upper()
+    if stato_impresa in ('CANCELLATA', 'CESSATA'):
+        # Impresa cessata: la visura c'e' e resta scaricabile, ma la riga e' warning (il
+        # significato di progetto per "risposta valida ma non utilizzabile", come i minorenni
+        # in INAD) e dice la data di cancellazione, per non confondersi con una viva.
+        data = identificativi.get('dt_cancellazione') or identificativi.get('dt_cessazione') or ''
+        riga['esito'] = f"{stato_impresa.title()} {data}".strip()
+        riga['classe'] = 'table-warning'
+        riga['json'] = testo
+        return riga
     riga['esito'] = 'OK'
     riga['json'] = testo
     riga['classe'] = 'table-success'

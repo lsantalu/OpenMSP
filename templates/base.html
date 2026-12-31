@@ -205,6 +205,12 @@ OpenCED di Santalucia Luca
 </div>
 {% endblock %}
 
+<!-- Messaggi di django.contrib.messages, sopra al contenuto di ogni pagina. -->
+{% block container %}
+{% include "_messaggi.html" %}
+{{ block.super }}
+{% endblock %}
+
 <!-- Logo in Header -->
 {% block header_center_logo %}
 <!-- <img class="icon" src="{% static 'images/logo.png' %}" />-->

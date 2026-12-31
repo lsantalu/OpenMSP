@@ -500,7 +500,7 @@ def inps_durc_massivo(request):
 
                     if correttezza_cf == 1 or correttezza_cf == 2:
                         res_data, status, purp_id = inps_durc_verifica_impresa(cf, bearer)
-                        if res_data:
+                        if res_data.get('protocollo'):
                             # Calcolo scadenza come in singolo
                             if 'del' in res_data:
                                 try:
@@ -510,10 +510,14 @@ def inps_durc_massivo(request):
                                     res_data['scadenza'] = scadenza.strftime('%Y-%m-%d')
                                 except (ValueError, TypeError):
                                     pass
-                            item['res_data'] = res_data
-                            salva_log(request.user, "Verifica INPS - DURC massivo", "Verificato utente " + cf, purposeid=purp_id, resp_status=status, token_id=tok_id)
                         else:
-                            item['error'] = "Dati non disponibili o errore API"
+                            # esito KO: la tabella e l'excel devono nominare il caso (404 assente,
+                            # 401/500 errore), non una frase generica uguale per tutto
+                            res_data.setdefault('errorMessage', 'Dati non disponibili o errore API')
+                            item['error'] = res_data['errorMessage']
+                        item['res_data'] = res_data
+                        # ogni interrogazione lascia una riga in logs, errore compreso (invariante 2)
+                        salva_log(request.user, "Verifica INPS - DURC massivo", "Verificato utente " + cf, purposeid=purp_id, resp_status=status, token_id=tok_id)
                     else:
                         item['error'] = "Codice fiscale non corretto"
 
@@ -527,18 +531,9 @@ def inps_durc_massivo(request):
     return render(request, 'inps_durc_massivo.html', { 'utente_abilitato': utente_abilitato })
 
 
-def inps_durc_export_excel(request):
-    if request.user.id:
-        utente_sessione = UtentiParametri.objects.get(id=request.user.id)
-        if not utente_sessione.inps_durc_massivo:
-            return HttpResponse("Utente non abilitato", status=403)
-    else:
-        return HttpResponse("Utente non autenticato", status=403)
-
-    data = request.session.get("durc_data", [])
-    if not data:
-        return HttpResponse("Nessun dato disponibile per l'esportazione", status=400)
-
+def _xlsx_durc(data):
+    """XLSX della tabella esiti, dalle righe in sessione: unica copia, la usano
+    sia `inps_durc_export_excel` sia lo ZIP (chi scarica tutto vuole anche il riepilogo)."""
     wb = Workbook()
     ws = wb.worksheets[0]
     header = ["#", "CF", "Denominazione", "Esito", "Protocollo", "Scadenza"]
@@ -575,8 +570,22 @@ def inps_durc_export_excel(request):
     output = io.BytesIO()
     wb.save(output)
     output.seek(0)
+    return output.getvalue()
 
-    response = HttpResponse(output, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+def inps_durc_export_excel(request):
+    if request.user.id:
+        utente_sessione = UtentiParametri.objects.get(id=request.user.id)
+        if not utente_sessione.inps_durc_massivo:
+            return HttpResponse("Utente non abilitato", status=403)
+    else:
+        return HttpResponse("Utente non autenticato", status=403)
+
+    data = request.session.get("durc_data", [])
+    if not data:
+        return HttpResponse("Nessun dato disponibile per l'esportazione", status=400)
+
+    response = HttpResponse(_xlsx_durc(data), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     response['Content-Disposition'] = 'attachment; filename=EsitoVerificaDURC_Massiva.xlsx'
     return response
 
@@ -647,6 +656,9 @@ def inps_durc_export_zip(request):
                 errori.append(f"{protocollo}: {risposta.content.decode('utf-8', 'replace')}")
         if errori:
             zf.writestr("errori.txt", "\n".join(errori))
+        # il riepilogo con tutti gli esiti (KO compresi): chi scarica il ZIP non deve
+        # riscaricare anche l'excel a parte; la self-check conta solo i .pdf, non la tocca
+        zf.writestr("EsitoVerificaDURC_Massiva.xlsx", _xlsx_durc(data))
         # self-check: ogni DURC linkato finisce nello ZIP, da pdf o come riga di errore
         assert sum(1 for n in zf.namelist() if n.endswith('.pdf')) + len(errori) == len(protocolli)
 
@@ -656,11 +668,29 @@ def inps_durc_export_zip(request):
     return response
 
 
+def _esito_errore_durc(corpo, status_code, testo=''):
+    """Normalizza in un dict leggibile dall'operatore cio' che INPS ha detto sul non-200
+    (o sul 200 senza protocollo): il 404 e' un esito ('DURC assente'), il 401/500 sono
+    errori. Buttare via il body voleva dire farli sembrare tutti la stessa frase generica."""
+    corpo = corpo if isinstance(corpo, dict) else {}
+    messaggio = (corpo.get('errorMessage') or corpo.get('descrizione') or corpo.get('detail')
+                 or (testo or '').strip()[:200] or 'risposta senza messaggio')
+    return {
+        'esito': 'KO',
+        'errorCode': str(corpo.get('errorCode') or corpo.get('codice') or status_code),
+        'errorMessage': messaggio,
+    }
+
+
 def inps_durc_verifica_impresa(cf, bearer):
+    """Esito della richiesta DURC come dict, sempre: i dati quando il DURC c'e',
+    `esito`/`errorCode`/`errorMessage` quando no. Non ritorna piu' `False` e non
+    solleva: la comunicazione di rete fallita e' un esito (status 0), cosi' il
+    chiamante rendiconta con `salva_log` (invariante 2) e l'operatore legge cosa
+    e' successo invece di prendere una pagina 500."""
     inps_durc_parametri = InpsDurcParametri.objects.get(id=1)
     url = inps_durc_parametri.target + '/getDurcInCorsoDiValidita'
     dati_ente = DatiEnte.objects.first()
-
 
     headers = {
         "Authorization": f"Bearer {bearer}",
@@ -672,15 +702,22 @@ def inps_durc_verifica_impresa(cf, bearer):
         "codicefiscale": cf
         }
 
-    response = requests.post(url, headers=headers, json=data, timeout=30)
-    status_code = response.status_code
     purposeid = inps_durc_parametri.purposeid
+    try:
+        response = requests.post(url, headers=headers, json=data, timeout=30)
+    except requests.exceptions.RequestException as e:
+        # rete/timeout/TLS: niente eccezione su fino al middleware, l'errore diventa esito
+        return _esito_errore_durc(
+            {'errorMessage': f'Comunicazione con INPS non riuscita ({type(e).__name__})'}, 0), 0, purposeid
 
-    if response.status_code == 200:
-        json_data = response.json()
-        return json_data, status_code, purposeid
-    else:
-        return False, status_code, purposeid
+    status_code = response.status_code
+    try:
+        corpo = response.json()
+    except ValueError:
+        corpo = None
+    if status_code == 200 and isinstance(corpo, dict) and corpo.get('protocollo'):
+        return corpo, status_code, purposeid
+    return _esito_errore_durc(corpo, status_code, getattr(response, 'text', '')), status_code, purposeid
 
 
 def _salva_impostazioni_inps(request, modello, nome_servizio):

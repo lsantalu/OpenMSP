@@ -151,7 +151,9 @@ INPS verifica DURC - OpenMSP - Multi Services Portal
     <div class="d-flex align-items-center">
       <svg class="icon icon-sm icon-warning me-2"><use href="{% static 'svg/sprites.svg' %}#it-warning-circle"></use></svg>
       <strong>Attenzione:</strong>&nbsp;
-      {% if data.1 == False %}
+      {% if data.1.errorMessage %}
+      {{ data.1.errorMessage }}&nbsp;(codice {{ data.1.errorCode }})
+      {% elif data.1 == False %}
       Si è verificato un errore nella comunicazione con il servizio INPS o il dato non è disponibile.
       {% else %}
       {{ data.1 }}

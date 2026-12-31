@@ -58,6 +58,17 @@ Registro imprese - OpenMSP - Multi Services Portal
     <strong>Attenzione</strong> Ditta non presente.
   </div>
   {% else %}
+  {% with stato=dati_identificativi|get_item:"Stato impresa" %}
+  {% if stato == 'CANCELLATA' or stato == 'CESSATA' %}
+  {% with dt_canc=dati_identificativi|get_item:"Data di cancellazione dal Registro Imprese" dt_cess=dati_identificativi|get_item:"Data di cessazione" causale=dati_identificativi|get_item:"Codice causale cessazione/cancellazione" %}
+  <div class="alert alert-warning alert-dismissible fade show" role="alert">
+    <strong>Attività cessata:</strong> impresa {{ stato|lower }} il {% if dt_canc %}{{ dt_canc }}{% else %}{{ dt_cess }}{% endif %}.
+    {% if causale %}Causale: {{ causale }}.{% endif %}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+  {% endwith %}
+  {% endif %}
+  {% endwith %}
   <div id="dati-impresa" class="dati-impresa">
     
     <!-- Dati Identificativi -->
@@ -69,11 +80,11 @@ Registro imprese - OpenMSP - Multi Services Portal
             {% for key, value in dati_identificativi.items %}
             {% if 'Forma_giuridica' in key %}
             <dt class="col-sm-4">Forma giuridica</dt>
-            <dd class="col-sm-8">{{ dati_identificativi.Forma_giuridica.Testo }}</dd>
+            <dd class="col-sm-8">{{ dati_identificativi.Forma_giuridica.Testo }}{% if dati_identificativi.Forma_giuridica.c %} (cod. {{ dati_identificativi.Forma_giuridica.c }}){% endif %}</dd>
             {% elif 'Indirizzo' in key %}
             <dt class="col-sm-4">Indirizzo</dt>
             <dd class="col-sm-8">
-              {{ dati_identificativi.Indirizzo.toponimo }} {{ dati_identificativi.Indirizzo.via }} {{ dati_identificativi.Indirizzo.n_civico }} - {{ dati_identificativi.Indirizzo.CAP }}, {{ dati_identificativi.Indirizzo.Comune }} ({{ dati_identificativi.Indirizzo.Provincia }})
+              {{ dati_identificativi.Indirizzo.Toponimo }} {{ dati_identificativi.Indirizzo.via }} {{ dati_identificativi.Indirizzo.n_civico }}{% if dati_identificativi.Indirizzo.frazione %}, {{ dati_identificativi.Indirizzo.frazione }}{% endif %} - {{ dati_identificativi.Indirizzo.CAP }}, {{ dati_identificativi.Indirizzo.Comune }} ({{ dati_identificativi.Indirizzo.Provincia }})
             </dd>
             {% else %}
             <dt class="col-sm-4">{{ key }}</dt>
@@ -105,7 +116,7 @@ Registro imprese - OpenMSP - Multi Services Portal
           <div class="accordion" id="accordionAteco">
             {% for key, value in info_attivita.Classificazioni_ATECO.items %}
             {% if 'classificazione_ateco' in key %}
-            {% for item in info_attivita.Classificazioni_ATECO.classificazione_ateco %}
+            {% for item in info_attivita.Classificazioni_ATECO.classificazione_ateco|to_list %}
             <div class="accordion-item">
               <h2 class="accordion-header" id="headingAteco{{ forloop.counter }}">
                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseAteco{{ forloop.counter }}" aria-expanded="false" aria-controls="collapseAteco{{ forloop.counter }}">

@@ -11,6 +11,7 @@ from itertools import zip_longest
 
 import jwt
 import requests
+from django.contrib import messages
 from django.contrib.staticfiles import finders
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
@@ -26,7 +27,7 @@ from impostazioni.models import (
 )
 
 from . import agid
-from .utils import converti_data, normalizza_data, salva_log
+from .utils import converti_data, normalizza_data, salva_log, salva_parametri_eservice
 
 # --- i cinque e-service ANNCSU -----------------------------------------------------------
 # Unica fonte di verita' per gate, menu, card di home, impostazioni e route: il doppio gate
@@ -1317,22 +1318,14 @@ def impostazioni_anncsu(request):
     AnncsuServizi (ValueError). MitParametri/AnprParametri fanno cosi'.
     """
     if request.method == 'POST':
-        try:
-            riga = int(request.POST.get('active_tab', '').replace('tab', ''))
-        except ValueError:
-            riga = None
-        if any(s['id'] == riga for s in ANNCSU_SERVIZI):
-            def preso(nome):
-                return request.POST.get(f'{nome}{riga}') or ''
-            valori = [preso(c) for c in
-                      ('kid', 'alg', 'typ', 'iss', 'sub', 'aud', 'purposeid', 'audience',
-                       'baseurlauth', 'target', 'clientid')]
-            # una textarea lasciata vuota non deve cancellare la chiave gia' configurata
-            chiave = preso('private_key') or \
-                AnncsuParametri.objects.filter(id=riga).values_list('private_key', flat=True).first() or ''
-            AnncsuParametri(riga, riga, *valori, chiave, preso('ver_eservice')).save()
-            salva_log(request.user, "Impostazioni ANNCSU", f"modifica parametri {riga}")
-        return redirect(request.path)
+        # Qui un campo vuoto nel POST e' legittimo (la chiave privata si lascia vuota di proposito,
+        # e le impostazioni di un e-service si possono anche solo rileggere): nessun campo e'
+        # obbligatorio, e i vuoti tengono il valore gia' a terra.
+        tab, errori = salva_parametri_eservice(request, AnncsuParametri, 8, "Impostazioni ANNCSU",
+                                              obbligatori=())
+        for errore in errori:
+            messages.error(request, errore)
+        return redirect(f"{request.path}#tab{tab}" if tab is not None else request.path)
 
     return render(request, 'impostazioni_anncsu.html', {
         'servizi_anncsu': AnncsuServizi.objects.all().order_by('id'),

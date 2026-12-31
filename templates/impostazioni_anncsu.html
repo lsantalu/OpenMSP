@@ -114,25 +114,9 @@
 <h4>Utente non loggato</h4>
 {% endif %}
 
-<script>
-  // I campi di protocollo (alg, typ, aud, baseurlauth, ver_eservice) sono compilati dal
-  // file di aggiornamento ma restano modificabili qui: su ANNCSU si e' gia' visto che
-  // l'URL pubblicato sulla specifica non coincide con l'e-service accreditato, e una
-  // casella bloccata non lasciava via d'uscita.
-  document.addEventListener("DOMContentLoaded", (event) => {
-    const hash = window.location.hash;
-    if (hash) {
-      const tabLink = document.querySelector(`a[href="${hash}"]`);
-      if (tabLink) {
-        new bootstrap.Tab(tabLink).show();
-        setTimeout(() => window.scrollTo({ top: 0, behavior: "auto" }), 50);
-      }
-    }
-    document.querySelectorAll('#sceltaAnncsu a[data-bs-toggle="tab"]').forEach((tabLink) => {
-      tabLink.addEventListener("shown.bs.tab", (event) => {
-        document.getElementById("active_tab").value = event.target.getAttribute("href").replace("#", "");
-      });
-    });
-  });
-</script>
+{# I campi di protocollo (alg, typ, aud, baseurlauth, ver_eservice) sono compilati dal file
+   di aggiornamento ma restano modificabili qui: su ANNCSU si e' gia' visto che l'URL pubblicato
+   sulla specifica non coincide con l'e-service accreditato, e una casella bloccata non lasciava
+   via d'uscita. #}
+<script defer src="{% static 'js/impostazioni_tab.js' %}"></script>
 {% endblock %}

@@ -135,8 +135,14 @@ Registro Imprese ricerca massiva - OpenMSP - Multi Services Portal
           <svg class="icon icon-success" role="img" aria-label="Esito positivo">
             <use href="{% static 'svg/sprites.svg' %}#it-check"></use>
           </svg>
+          {% elif item.esito == 'X' %}
+          <svg class="icon" role="img" aria-label="Ditta non presente">
+            <use href="{% static 'svg/sprites.svg' %}#it-close-big"></use>
+          </svg>
           {% elif item.errore %}
           <small class="text-danger">{{ item.errore }}</small>
+          {% elif item.esito %}
+          <small>{{ item.esito }}</small>
           {% else %}
           -
           {% endif %}
@@ -293,13 +299,15 @@ Registro Imprese ricerca massiva - OpenMSP - Multi Services Portal
           : ('ultima risposta: riga ' + fatti + (dati.errore ? ' - ' + dati.errore : ''));
       }
 
-      function fermati(testo) {
-        kvUltimo.textContent = testo + ' - le righe fatte sono salvate: ';
-        const a = document.createElement('a');
-        a.href = '?eseguito=1';
-        a.className = 'link-primary';
-        a.textContent = 'mostra i risultati';
-        kvUltimo.appendChild(a);
+      function chiudi_overlay() {
+        if (overlay) overlay.classList.remove('show');   // la maschera sparisce anche sul filo rotto
+      }
+
+      function fermati() {
+        // Niente scritta ne' link: le righe fatte le rende il server nella tabella, e
+        // finirla qui vuol dire tornarci comunque.
+        chiudi_overlay();
+        window.location.search = '?eseguito=1';
       }
 
       // Un POST per codice, cosi' il conteggio e' di risposte davvero ricevute e non una
@@ -314,10 +322,11 @@ Registro Imprese ricerca massiva - OpenMSP - Multi Services Portal
               headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
               body: JSON.stringify({indice: i})
             });
-          } catch (e) { fermati('Filo interrotto sulla riga ' + i); return; }
-          if (!risposta.ok) { fermati('Risposta ' + risposta.status + ' sulla riga ' + i); return; }
+          } catch (e) { fermati(); return; }
+          if (!risposta.ok) { fermati(); return; }
           mostra_avanzamento(await risposta.json());
         }
+        chiudi_overlay();
         window.location.search = '?eseguito=1';   // la tabella la rende il server, come sempre
       }
 

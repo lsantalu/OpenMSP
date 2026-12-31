@@ -1,0 +1,13 @@
+{# templates/_messaggi.html #}
+{# django.contrib.messages era gia' usato da quattro viste e nessun template lo rendeva. #}
+{% load custom_filters %}
+{% if messages %}
+<div class="alert-list">
+  {% for messaggio in messages %}
+  <div class="alert alert-{{ messaggio.tags|classe_alert }} alert-dismissible fade show" role="alert">
+    {{ messaggio }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Chiudi"></button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

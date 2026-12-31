@@ -3,8 +3,8 @@ name: OpenMSP
 applicationSuite: OpenCED - Multi Services Portal
 url: https://github.com/lsantalu/OpenMSP
 landingURL: https://www.openced.it
-softwareVersion: 1.4.0
-releaseDate: 2026-10-25
+softwareVersion: 1.5.1
+releaseDate: 2026-12-31
 platforms:
   - web
 categories:
@@ -25,7 +25,9 @@ developmentStatus: stable
 softwareType: standalone/web
 description:
   en:
-    shortDescription: "Multi-service portal for PA digitization: PDND interoperability, national database consultation, and App IO integration."
+    shortDescription: >-
+      "Multi-service portal for PA digitization: PDND interoperability,
+      national database consultation, and App IO integration."
     longDescription: >-
       OpenMSP is the solution designed to drive the digitization of Public
       Administrations. The software acts as a Multi Services Portal for
@@ -52,6 +54,11 @@ description:
       * **Other Databases:** Integration with ANIS (higher education) and ANIST
       (higher education).
 
+      * **ANNCSU:** National Archive of Civic Numbers and Urban Streets
+      (Archivio Nazionale Numeri Civici e Strade Urbane) for municipalities:
+      civic record consultation plus write updates (civic access codes,
+      coordinates, street names), with civic selection on map.
+
 
       The system allows for granular management of operator permissions and
       dynamic updates according to new APIs released on the PDND
@@ -62,8 +69,12 @@ description:
       - Business Register Access (CCIAA)
       - ISEE and DURC Consultation (INPS)
       - ANIS and ANIST Consultation
+      - ANNCSU Civic and Street Registry (Consultation and Write Updates)
   it:
-    shortDescription: "Portale multiservizi per la digitalizzazione degli Enti: interoperabilità PDND, consultazione banche dati nazionali e integrazione App IO."
+    shortDescription: >-
+      "Portale multiservizi per la digitalizzazione degli Enti:
+      interoperabilità PDND, consultazione banche dati nazionali e
+      integrazione App IO."
     longDescription: >-
       OpenMSP è la soluzione progettata per guidare la digitalizzazione della
       Pubblica Amministrazione. Il software funge da Multi Services Portal per
@@ -87,8 +98,11 @@ description:
 
       * **INPS e CCIAA:** Accesso a dati ISEE, DURC e Visure Camerali complete.
 
-      * **Altre Banche Dati:** ANIS (istruzione superiore) e ANIST (istruzione
-      superiore).
+      * **Altre Banche Dati:** ANIS (istruzione superiore) e ANIST (istruzione superiore).
+
+      * **ANNCSU:** Archivio Nazionale Numeri Civici e Strade Urbane per i
+      Comuni: consultazione dei civici e aggiornamenti in scrittura (accessi,
+      coordinate, odonimi), con ricerca del civico su mappa.
 
 
       Il sistema permette la gestione granulare dei permessi degli operatori e
@@ -100,6 +114,7 @@ description:
       - Verifica Domicilio Digitale (INAD, INI-PEC)
       - Accesso Registro Imprese (CCIAA)
       - Consultazione ANIS e ANIST
+      - Consultazione e aggiornamento ANNCSU (civici e strade urbane)
       - Consultazione ISEE e DURC (INPS)
       - Gestione permessi operatori
     screenshots:
